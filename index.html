@@ -1,0 +1,2119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RadioSonic Music App</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            background-color: #000000;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .spinning-disc {
+            animation: spin 8s linear infinite;
+        }
+        .paused-disc {
+            animation-play-state: paused;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Slide transitions (Amazon Music style layer navigation) */
+        .slide-panel {
+            transition: transform 0.3s ease-in-out;
+            will-change: transform;
+        }
+
+        /* ---------- Profile Change screen ---------- */
+        .pc-back-btn {
+            color: #ffffff;
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            border-radius: 9999px;
+            margin-left: -8px;
+            transition: background-color 0.15s ease;
+        }
+        .pc-back-btn:hover {
+            background-color: #18181b;
+        }
+
+        .pc-avatar-preview {
+            width: 96px;
+            height: 96px;
+            border-radius: 9999px;
+            background-color: #2563eb;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 32px;
+            font-weight: 700;
+            color: #ffffff;
+            overflow: hidden;
+            border: 2px solid #27272a;
+            margin-bottom: 12px;
+            position: relative;
+        }
+        .pc-avatar-preview img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .pc-avatar-camera-overlay {
+            position: absolute;
+            inset: 0;
+            border-radius: 9999px;
+            background-color: rgba(0, 0, 0, 0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .pc-change-avatar-btn {
+            font-size: 13px;
+            font-weight: 600;
+            color: #60a5fa;
+            background: transparent;
+            padding: 6px 10px;
+            border-radius: 8px;
+            transition: background-color 0.15s ease;
+        }
+        .pc-change-avatar-btn:hover {
+            background-color: #18181b;
+        }
+
+        .pc-field-label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: #888888;
+            margin-bottom: 6px;
+            margin-top: 18px;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+
+        .pc-input {
+            width: 100%;
+            background-color: #121212;
+            border: 1px solid #27272a;
+            color: #ffffff;
+            font-size: 15px;
+            padding: 12px 14px;
+            border-radius: 10px;
+            outline: none;
+            transition: border-color 0.15s ease;
+        }
+        .pc-input:focus {
+            border-color: #2563eb;
+        }
+
+        .pc-save-btn {
+            width: 100%;
+            margin-top: 28px;
+            background-color: #dc2626;
+            color: #ffffff;
+            font-size: 15px;
+            font-weight: 600;
+            padding: 13px 0;
+            border-radius: 10px;
+            transition: background-color 0.15s ease;
+        }
+        .pc-save-btn:hover {
+            background-color: #ef4444;
+        }
+        .pc-save-btn:active {
+            transform: scale(0.98);
+        }
+
+        /* Voice Assistant: pulsing violet glow */
+        .voice-pulse-ring {
+            animation: voicePulse 1.6s ease-in-out infinite;
+        }
+        @keyframes voicePulse {
+            0%, 100% {
+                box-shadow: 0 0 15px 2px rgba(138, 43, 226, 0.5);
+                transform: scale(1);
+            }
+            50% {
+                box-shadow: 0 0 40px 10px rgba(138, 43, 226, 0.9);
+                transform: scale(1.05);
+            }
+        }
+        .voice-bar {
+            animation: voiceBar 1s ease-in-out infinite;
+        }
+        @keyframes voiceBar {
+            0%, 100% { transform: scaleY(0.4); }
+            50% { transform: scaleY(1); }
+        }
+    </style>
+</head>
+<body class="text-white min-h-screen flex justify-center items-center p-0 sm:p-4">
+
+    <div class="w-full max-w-md h-[860px] bg-black rounded-none sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col relative border border-zinc-900">
+
+        <!-- Real audio element powering playback across the whole app -->
+        <audio id="audio-player" preload="metadata"></audio>
+
+        <!-- Voice Assistant overlay -->
+        <div id="voice-backdrop" onclick="closeVoiceAssistant(event)" class="hidden fixed inset-0 z-50 flex items-center justify-center" style="background: rgba(0,0,0,0.55); backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);">
+            <div onclick="event.stopPropagation()" class="bg-zinc-900 border border-zinc-800 rounded-2xl w-72 max-w-[85%] py-8 px-6 flex flex-col items-center relative shadow-2xl">
+                <button onclick="closeVoiceAssistant(event)" class="absolute top-3 right-3 text-zinc-400 hover:text-white w-7 h-7 flex items-center justify-center rounded-full hover:bg-zinc-800 transition">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+
+                <div class="voice-pulse-ring w-24 h-24 rounded-full flex items-center justify-center mb-5" style="background: radial-gradient(circle, #2e1065 0%, #18181b 70%); box-shadow: 0 0 25px rgba(138, 43, 226, 0.8);">
+                    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#c4b5fd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
+                </div>
+
+                <div class="flex items-end gap-1 h-5 mb-4">
+                    <span class="voice-bar w-1 h-2 bg-violet-400 rounded-full" style="animation-delay: 0s"></span>
+                    <span class="voice-bar w-1 h-4 bg-violet-400 rounded-full" style="animation-delay: 0.15s"></span>
+                    <span class="voice-bar w-1 h-5 bg-violet-400 rounded-full" style="animation-delay: 0.3s"></span>
+                    <span class="voice-bar w-1 h-3 bg-violet-400 rounded-full" style="animation-delay: 0.45s"></span>
+                    <span class="voice-bar w-1 h-4 bg-violet-400 rounded-full" style="animation-delay: 0.6s"></span>
+                </div>
+
+                <div class="text-sm font-semibold text-white mb-1 animate-pulse">Listening…</div>
+                <div class="text-xs text-zinc-400 text-center">Try saying a song or artist</div>
+            </div>
+        </div>
+
+        <!-- App Info overlay -->
+        <div id="app-info-backdrop" class="hidden fixed inset-0 z-[60] flex flex-col" style="background: #000000;">
+            <div class="flex items-center gap-3 px-6 pt-6 pb-2 shrink-0">
+                <button onclick="closeAppInfo(event)" class="text-white w-9 h-9 flex items-center justify-center shrink-0 rounded-full hover:bg-zinc-900 transition -ml-2">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                </button>
+                <span class="text-sm font-semibold text-zinc-400 tracking-wide">App Info</span>
+            </div>
+
+            <div class="flex-1 overflow-y-auto no-scrollbar px-6 pb-10 pt-2">
+                <h2 class="text-2xl font-bold text-white mb-4 text-center">RadioSonic Music</h2>
+                <p class="text-base leading-relaxed mb-6" style="color: #888888;">
+                    RadioSonic Music is a completely free music streaming platform that provides premium features for everyone. Enjoy an ad-free music playback experience with zero interruptions, full offline music downloading, high-quality audio, and a massive song and album collection—all packed into a sleek, user-friendly interface.
+                </p>
+                <div class="text-xs tracking-wide" style="color: #888888;">Designed in India</div>
+            </div>
+        </div>
+
+        <!-- Settings full-screen view -->
+        <div id="settings-backdrop" class="hidden fixed inset-0 z-[60] flex flex-col" style="background: #000000;">
+            <div class="flex items-center gap-3 px-6 pt-6 pb-2 shrink-0">
+                <button onclick="closeSettings(event)" class="text-white w-9 h-9 flex items-center justify-center shrink-0 rounded-full hover:bg-zinc-900 transition -ml-2">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                </button>
+                <span class="text-sm font-semibold text-zinc-400 tracking-wide">Settings</span>
+            </div>
+
+            <div class="flex-1 overflow-y-auto no-scrollbar px-6 pt-4 pb-10">
+
+                
+
+                
+
+                
+
+                <div class="w-full flex items-center justify-between py-4 border-b border-zinc-900">
+                    <div class="pr-4">
+                        <div class="text-base font-semibold text-white">Sound Normalisation</div>
+                        <div class="text-xs mt-1" style="color:#888888;">Makes every song play at the same volume levels.</div>
+                    </div>
+                    <button id="soundnorm-toggle" onclick="toggleSwitch(this)" data-on="false" class="shrink-0 w-11 h-6 rounded-full relative transition" style="background:#3f3f46;">
+                        <span class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform" style="transform: translateX(0);"></span>
+                    </button>
+                </div>
+
+                <button onclick="openEqualizer(event)" class="w-full text-left flex items-center justify-between py-4 hover:bg-zinc-950 transition">
+                    <div class="pr-4">
+                        <div class="text-base font-semibold text-white">Equalizer</div>
+                        <div class="text-xs mt-1" style="color:#888888;">Used to fine-tune the music app audio for individual listeners.</div>
+                    </div>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#666666" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><polyline points="9 6 15 12 9 18"></polyline></svg>
+                </button>
+
+            </div>
+        </div>
+
+
+        <!-- Network full-screen view (opens on top of Settings, back reveals Settings) -->
+        <div id="network-backdrop" class="hidden fixed inset-0 z-[70] flex flex-col" style="background: #000000;">
+            <div class="flex items-center gap-3 px-6 pt-6 pb-2 shrink-0">
+                <button onclick="closeNetwork(event)" class="text-white w-9 h-9 flex items-center justify-center shrink-0 rounded-full hover:bg-zinc-900 transition -ml-2">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                </button>
+                <span class="text-sm font-semibold text-zinc-400 tracking-wide">Network</span>
+            </div>
+
+            <div class="flex-1 overflow-y-auto no-scrollbar px-6 pt-4 pb-10">
+
+                <div class="w-full flex items-center justify-between py-4 border-b border-zinc-900">
+                    <div class="pr-4">
+                        <div class="text-base font-semibold text-white">Mobile Data</div>
+                        <div class="text-xs mt-1" style="color:#888888;">Allow streaming and downloads over mobile data.</div>
+                    </div>
+                    <button id="mobiledata-toggle" onclick="toggleSwitch(this)" data-on="true" class="shrink-0 w-11 h-6 rounded-full relative transition" style="background:#dc2626;">
+                        <span class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform" style="transform: translateX(20px);"></span>
+                    </button>
+                </div>
+
+                <div class="w-full flex items-center justify-between py-4">
+                    <div class="pr-4">
+                        <div class="text-base font-semibold text-white">Wi-Fi</div>
+                        <div class="text-xs mt-1" style="color:#888888;">Prefer Wi-Fi for streaming and downloads when available.</div>
+                    </div>
+                    <button id="wifi-toggle" onclick="toggleSwitch(this)" data-on="true" class="shrink-0 w-11 h-6 rounded-full relative transition" style="background:#dc2626;">
+                        <span class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform" style="transform: translateX(20px);"></span>
+                    </button>
+                </div>
+
+            </div>
+        </div>
+
+
+        <!-- Music Preference full-screen view (opens on top of Settings, back reveals Settings) -->
+        <div id="music-preference-backdrop" class="hidden fixed inset-0 z-[70] flex flex-col" style="background: #000000;">
+            <div class="flex items-center gap-3 px-6 pt-6 pb-2 shrink-0">
+                <button onclick="closeMusicPreference(event)" class="text-white w-9 h-9 flex items-center justify-center shrink-0 rounded-full hover:bg-zinc-900 transition -ml-2">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                </button>
+                <span class="text-sm font-semibold text-zinc-400 tracking-wide">Music Preference</span>
+            </div>
+
+            <div class="flex-1 overflow-y-auto no-scrollbar px-6 pt-3 pb-28">
+                <p class="text-xs mb-4" style="color:#888888;">Pick the genres you love most — we'll tune your Home feed around them.</p>
+                <div id="genre-grid" class="grid grid-cols-2 gap-3"></div>
+            </div>
+
+            <div class="absolute bottom-0 left-0 right-0 px-6 pb-6 pt-4 bg-black border-t border-zinc-900">
+                <button onclick="saveMusicPreferences()" class="pc-save-btn">
+                    Save Preferences
+                </button>
+            </div>
+        </div>
+
+
+
+
+        <!-- Equalizer full-screen view (opens on top of Settings, back reveals Settings) -->
+        <div id="equalizer-backdrop" class="hidden fixed inset-0 z-[70] flex flex-col" style="background: #000000;">
+            <div class="flex items-center gap-3 px-6 pt-6 pb-2 shrink-0">
+                <button onclick="closeEqualizer(event)" class="text-white w-9 h-9 flex items-center justify-center shrink-0 rounded-full hover:bg-zinc-900 transition -ml-2">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                </button>
+                <span class="text-xl font-bold text-white tracking-tight">Equalizer</span>
+            </div>
+
+            <div class="flex-1 overflow-y-auto no-scrollbar px-6 pt-4 pb-10">
+
+                <!-- Rectangular red-themed 6-band equalizer box -->
+                <div class="w-full bg-zinc-900 border border-zinc-800 rounded-3xl px-4 pt-6 pb-5 mb-6">
+
+                    <div id="eq-value-labels" class="relative w-full h-5 mb-1"></div>
+
+                    <div id="eq-track-area" class="relative w-full h-52 mt-2"></div>
+
+                    <div id="eq-freq-labels" class="relative w-full h-6 mt-3"></div>
+                </div>
+
+                <!-- Presets: rounded rectangle red boxes with white centered text -->
+                <h3 class="text-xs font-bold text-zinc-400 uppercase tracking-wide mb-3">Presets</h3>
+                <div id="eq-presets-row" class="grid grid-cols-2 gap-3"></div>
+
+            </div>
+        </div>
+
+        <div id="google-account-backdrop" class="hidden fixed inset-0 z-[60] flex flex-col" style="background: #000000;">
+            <div class="flex items-center gap-3 px-6 pt-6 pb-2 shrink-0">
+                <button onclick="closeGoogleAccount(event)" class="text-white w-9 h-9 flex items-center justify-center shrink-0 rounded-full hover:bg-zinc-900 transition -ml-2">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                </button>
+                <span class="text-base font-semibold text-white">Google Account</span>
+            </div>
+
+            <div class="flex-1 overflow-y-auto no-scrollbar px-6 pt-4 pb-10">
+
+                <!-- Account overview card -->
+                <div class="flex items-center gap-4 py-5 border-b border-zinc-900 mb-2">
+                    <div class="w-16 h-16 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold text-2xl shrink-0">G</div>
+                    <div class="min-w-0">
+                        <div class="text-lg font-bold text-white truncate">Alex Carter</div>
+                        <div class="text-sm truncate" style="color:#888888;">alex.carter@gmail.com</div>
+                    </div>
+                </div>
+
+                <!-- Manage Account -->
+                <button onclick="alert('Manage Account')" class="w-full text-left flex items-center justify-between py-4 border-b border-zinc-900 hover:bg-zinc-950 transition">
+                    <div class="pr-4">
+                        <div class="text-base font-semibold text-white">Manage Account</div>
+                        <div class="text-xs mt-1" style="color:#888888;">View and manage your Google account details.</div>
+                    </div>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#666666" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><polyline points="9 6 15 12 9 18"></polyline></svg>
+                </button>
+
+                <!-- Syncing & Data with toggle -->
+                <div class="w-full flex items-center justify-between py-4 border-b border-zinc-900">
+                    <div class="pr-4">
+                        <div class="text-base font-semibold text-white">Syncing &amp; Data</div>
+                        <div class="text-xs mt-1" style="color:#888888;">Sync your music library and playlists with your Google account.</div>
+                    </div>
+                    <button id="sync-toggle" onclick="toggleSync(this)" data-on="true" class="shrink-0 w-11 h-6 rounded-full relative transition" style="background:#dc2626;">
+                        <span class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform" style="transform: translateX(20px);"></span>
+                    </button>
+                </div>
+
+                <!-- Switch / Remove Account -->
+                <button onclick="alert('Switch or remove account')" class="w-full text-left flex items-center justify-between py-4 hover:bg-zinc-950 transition">
+                    <div class="pr-4">
+                        <div class="text-base font-semibold text-rose-500">Switch / Remove Account</div>
+                        <div class="text-xs mt-1" style="color:#888888;">Sign out or switch to a different Google account.</div>
+                    </div>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#666666" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><polyline points="9 6 15 12 9 18"></polyline></svg>
+                </button>
+
+            </div>
+        </div>
+
+
+        <!-- Profile Change screen: instant show/hide, matches Google Account / Settings pattern -->
+        <div id="profileChangeView" class="hidden fixed inset-0 z-[60] flex flex-col" style="background: #000000;">
+            <div class="flex items-center gap-3 px-6 pt-6 pb-2 shrink-0">
+                <button onclick="closeProfileChange(event)" class="pc-back-btn">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                </button>
+                <span class="text-base font-semibold text-white">Profile Change</span>
+            </div>
+
+            <div class="flex-1 overflow-y-auto no-scrollbar px-6 pt-4 pb-10">
+
+                <!-- Avatar preview + change control -->
+                <div class="flex flex-col items-center py-4 mb-4">
+                    <div class="pc-avatar-preview" id="pcAvatarPreview" onclick="document.getElementById('pcAvatarFileInput').click()" style="cursor:pointer;">
+                        <span id="pcAvatarInitial">A</span>
+                        <img id="pcAvatarImg" src="" alt="Avatar" class="hidden" />
+                        <div class="pc-avatar-camera-overlay">
+                            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#e5e7eb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8a2 2 0 0 1 2-2h1.2a1 1 0 0 0 .9-.55l.7-1.4A1 1 0 0 1 9.7 3h4.6a1 1 0 0 1 .9.55l.7 1.4a1 1 0 0 0 .9.55H18a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"></path><circle cx="12" cy="13" r="3.2"></circle></svg>
+                        </div>
+                    </div>
+                    <button onclick="document.getElementById('pcAvatarFileInput').click()" class="pc-change-avatar-btn">
+                        Change Profile
+                    </button>
+                    <input type="file" id="pcAvatarFileInput" accept="image/*" class="hidden" onchange="handleAvatarUpload(event)" />
+                </div>
+
+                <!-- Display Name -->
+                <label class="pc-field-label">Display Name</label>
+                <input type="text" id="pcDisplayName" class="pc-input" value="Alex Carter" />
+
+                <!-- Username -->
+                <label class="pc-field-label">Username</label>
+                <input type="text" id="pcUsername" class="pc-input" value="@alexcarter" />
+
+                <button onclick="saveProfileChanges()" class="pc-save-btn">
+                    Save Changes
+                </button>
+
+            </div>
+        </div>
+
+        <div id="profile-modal" class="hidden slide-panel fixed inset-0 z-50 flex flex-col overflow-y-auto no-scrollbar" style="background: #1a1a1a;">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-zinc-800 shrink-0">
+                <span class="text-base text-zinc-400 font-semibold">Account</span>
+                <button onclick="closeAccountMenu(event)" class="text-zinc-500 hover:text-white transition w-8 h-8 flex items-center justify-center rounded-full hover:bg-zinc-800 shrink-0">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+
+            <div class="px-3 py-2">
+
+            <!-- Profile Change: outline avatar icon -->
+            <button onclick="openProfileChange(event)" class="w-full text-left py-4 px-2 text-xl text-zinc-100 hover:bg-zinc-800 rounded-xl transition flex items-center space-x-4">
+                <span class="w-9 h-9 flex items-center justify-center shrink-0 text-zinc-300">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.4"></circle><path d="M5 19.5c0-3.6 3.1-5.7 7-5.7s7 2.1 7 5.7"></path></svg>
+                </span>
+                <span>Profile Change</span>
+            </button>
+
+            <!-- Google Account: solid filled avatar icon -->
+            <button onclick="openGoogleAccount(event)" class="w-full text-left py-4 px-2 text-xl text-zinc-100 hover:bg-zinc-800 rounded-xl transition flex items-center space-x-4">
+                <span class="w-9 h-9 flex items-center justify-center shrink-0 text-zinc-300">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4.2"></circle><path d="M4 20.2c.5-4.2 3.7-6.7 8-6.7s7.5 2.5 8 6.7a1 1 0 0 1-1 1.1H5a1 1 0 0 1-1-1.1z"></path></svg>
+                </span>
+                <span>Google Account</span>
+            </button>
+
+            <!-- Settings: solid mechanical gear — sharp, squared teeth (not rounded petals), clear center hole -->
+            <button onclick="openSettings(event)" class="w-full text-left py-4 px-2 text-xl text-zinc-100 hover:bg-zinc-800 rounded-xl transition flex items-center space-x-4">
+                <span class="w-9 h-9 flex items-center justify-center shrink-0 text-zinc-300">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M19.14,12.94c0.04,-0.3,0.06,-0.61,0.06,-0.94c0,-0.32,-0.02,-0.64,-0.07,-0.94l2.03,-1.58c0.18,-0.14,0.23,-0.41,0.12,-0.61l-1.92,-3.32c-0.12,-0.22,-0.37,-0.29,-0.59,-0.22l-2.39,0.96c-0.5,-0.38,-1.03,-0.7,-1.62,-0.94L14.4,2.81c-0.04,-0.24,-0.24,-0.41,-0.48,-0.41h-3.84c-0.24,0,-0.43,0.17,-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22,-0.08,-0.47,0,-0.59,0.22L2.74,8.87C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.07,0.94l-2.03,1.58c-0.18,0.14,-0.23,0.41,-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39,-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44,-0.17,0.47,-0.41l0.36,-2.54c0.59,-0.24,1.13,-0.56,1.62,-0.94l2.39,0.96c0.22,0.08,0.47,0,0.59,-0.22l1.92,-3.32c0.12,-0.22,0.07,-0.47,-0.12,-0.61L19.14,12.94z M12,15.6c-1.98,0,-3.6,-1.62,-3.6,-3.6s1.62,-3.6,3.6,-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"></path>
+                    </svg>
+                </span>
+                <span>Settings</span>
+            </button>
+
+            <!-- App Info: lowercase i inside a circular ring -->
+            <button onclick="openAppInfo(event)" class="w-full text-left py-4 px-2 text-xl text-zinc-100 hover:bg-zinc-800 rounded-xl transition flex items-center space-x-4">
+                <span class="w-9 h-9 flex items-center justify-center shrink-0 text-zinc-300">
+                    <svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="8" r="1" fill="currentColor" stroke="none"></circle><line x1="12" y1="11" x2="12" y2="16.5" stroke-width="1.8" stroke-linecap="round"></line></svg>
+                </span>
+                <span>App Info</span>
+            </button>
+            </div>
+        </div>
+
+        <!-- 2. MIDDLE DISPLAY -->
+        <main id="app-main" class="flex-1 flex flex-col px-6 pt-1 pb-24 overflow-y-auto no-scrollbar">
+
+            <!-- APP HEADER: clean premium brand bar, pinned to the top of the scroll area -->
+            <header id="app-header" class="bg-black w-full py-3 flex items-center justify-between">
+                <div class="flex items-center space-x-2.5">
+                    <div class="w-9 h-9 rounded-full flex items-center justify-center shadow-[0_0_10px_rgba(0,0,0,0.6)] shrink-0 border border-zinc-800" style="background: repeating-radial-gradient(circle, #3f3f46, #0a0a0a 1.5px);">
+                        <div class="w-4 h-4 rounded-full bg-red-600 border border-white/70"></div>
+                    </div>
+                    <h1 class="text-xl font-bold tracking-tight text-white">RadioSonic Music</h1>
+                </div>
+                <button onclick="openSettings(event)" aria-label="Settings" class="w-10 h-10 flex items-center justify-center shrink-0 rounded-full text-zinc-300 hover:text-white hover:bg-zinc-900 active:bg-zinc-800 transition">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M19.14,12.94c0.04,-0.3,0.06,-0.61,0.06,-0.94c0,-0.32,-0.02,-0.64,-0.07,-0.94l2.03,-1.58c0.18,-0.14,0.23,-0.41,0.12,-0.61l-1.92,-3.32c-0.12,-0.22,-0.37,-0.29,-0.59,-0.22l-2.39,0.96c-0.5,-0.38,-1.03,-0.7,-1.62,-0.94L14.4,2.81c-0.04,-0.24,-0.24,-0.41,-0.48,-0.41h-3.84c-0.24,0,-0.43,0.17,-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22,-0.08,-0.47,0,-0.59,0.22L2.74,8.87C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.07,0.94l-2.03,1.58c-0.18,0.14,-0.23,0.41,-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39,-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44,-0.17,0.47,-0.41l0.36,-2.54c0.59,-0.24,1.13,-0.56,1.62,-0.94l2.39,0.96c0.22,0.08,0.47,0,0.59,-0.22l1.92,-3.32c0.12,-0.22,0.07,-0.47,-0.12,-0.61L19.14,12.94z M12,15.6c-1.98,0,-3.6,-1.62,-3.6,-3.6s1.62,-3.6,3.6,-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"></path></svg>
+                </button>
+            </header>
+
+            <!-- TOP TAB BAR: minimalist 4-tab navigation -->
+            <nav id="top-tab-bar" class="w-full grid grid-cols-5 gap-2 py-3">
+                <button onclick="switchTopTab('music', this)" data-top-tab="music" class="top-tab-btn flex flex-col items-center justify-center gap-1 h-14 rounded-xl border bg-red-600 border-red-600 text-white transition">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+                    <span class="text-[10px] font-semibold leading-none">Music</span>
+                </button>
+                <button onclick="switchTopTab('albums', this)" data-top-tab="albums" class="top-tab-btn flex flex-col items-center justify-center gap-1 h-14 rounded-xl border bg-zinc-900 border-zinc-800 text-zinc-400 transition">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="2.5"></circle></svg>
+                    <span class="text-[10px] font-semibold leading-none">Albums</span>
+                </button>
+                <button onclick="switchTopTab('favorites', this)" data-top-tab="favorites" class="top-tab-btn flex flex-col items-center justify-center gap-1 h-14 rounded-xl border bg-zinc-900 border-zinc-800 text-zinc-400 transition">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z"></path></svg>
+                    <span class="text-[10px] font-semibold leading-none">Favorites</span>
+                </button>
+                <button onclick="switchTopTab('playlists', this)" data-top-tab="playlists" class="top-tab-btn flex flex-col items-center justify-center gap-1 h-14 rounded-xl border bg-zinc-900 border-zinc-800 text-zinc-400 transition">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="16" y2="6"></line><line x1="4" y1="12" x2="16" y2="12"></line><line x1="4" y1="18" x2="11" y2="18"></line><circle cx="18" cy="17" r="2.5"></circle><line x1="20.5" y1="17" x2="20.5" y2="10"></line></svg>
+                    <span class="text-[10px] font-semibold leading-none">Playlists</span>
+                </button>
+                <button onclick="switchTopTab('downloads', this)" data-top-tab="downloads" class="top-tab-btn flex flex-col items-center justify-center gap-1 h-14 rounded-xl border bg-zinc-900 border-zinc-800 text-zinc-400 transition">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"></path><polyline points="7 10 12 15 17 10"></polyline><path d="M5 19h14"></path></svg>
+                    <span class="text-[10px] font-semibold leading-none">Downloads</span>
+                </button>
+            </nav>
+
+            <!-- HOME VIEW -->
+            <div id="view-home" class="w-full flex flex-col space-y-6">
+
+                <!-- Hidden native file picker powering local audio loading -->
+                <input type="file" id="local-file-input" accept="audio/*" multiple class="hidden" onchange="handleLocalFilesSelected(event)" />
+
+                <!-- Content for whichever top tab is active, populated with a random track shuffle -->
+                <div id="top-tab-content" class="flex flex-col pt-2"></div>
+
+            </div>
+
+            <!-- DOWNLOADED MUSIC VIEW -->
+            <div id="view-downloads" class="hidden w-full flex flex-col bg-black">
+
+                <!-- Header row -->
+                <div class="flex items-center gap-3 pt-2 pb-4 shrink-0">
+                    <button onclick="switchNavTab('home')" class="text-white w-8 h-8 flex items-center justify-center shrink-0 rounded-full hover:bg-zinc-900 transition">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                    </button>
+                    <h2 class="text-2xl font-bold text-white leading-tight">Downloaded songs</h2>
+                </div>
+
+                <!-- Filter pills -->
+                <div id="download-filter-pills" class="flex items-center gap-2 pb-4 shrink-0">
+                    <button onclick="selectDownloadFilter(this)" data-filter="songs" class="download-pill px-4 py-1.5 rounded-lg text-xs font-semibold border transition bg-red-600 text-white border-red-600">Songs</button>
+                    <button onclick="selectDownloadFilter(this)" data-filter="playlists" class="download-pill px-4 py-1.5 rounded-lg text-xs font-semibold border border-zinc-700 text-white transition">Playlists</button>
+                    <button onclick="selectDownloadFilter(this)" data-filter="albums" class="download-pill px-4 py-1.5 rounded-lg text-xs font-semibold border border-zinc-700 text-white transition">Albums</button>
+                </div>
+
+                <!-- Example downloaded track list -->
+                <div id="downloads-list" class="flex flex-col pb-24"></div>
+
+            </div>
+
+            <!-- SONG HISTORY (LIBRARY) VIEW -->
+            <div id="view-library" class="hidden w-full flex flex-col">
+
+                <!-- Top album art collage -->
+                <section class="-mx-6">
+                    <div class="grid grid-cols-3 gap-1.5 px-1.5">
+                        <div class="aspect-square rounded-lg flex flex-col items-center justify-center gap-1.5 px-1" style="background: #1a1a1a;">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+                            <span class="text-[9px] text-zinc-500 truncate w-full text-center">Pavazha Malli</span>
+                        </div>
+                        <div class="aspect-square rounded-lg flex flex-col items-center justify-center gap-1.5 px-1" style="background: #1a1a1a;">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+                            <span class="text-[9px] text-zinc-500 truncate w-full text-center">Universal Mix</span>
+                        </div>
+                        <div class="aspect-square rounded-lg flex flex-col items-center justify-center gap-1.5 px-1" style="background: #1a1a1a;">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+                            <span class="text-[9px] text-zinc-500 truncate w-full text-center">Unity</span>
+                        </div>
+                        <div class="aspect-square rounded-lg flex flex-col items-center justify-center gap-1.5 px-1" style="background: #1a1a1a;">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+                            <span class="text-[9px] text-zinc-500 truncate w-full text-center">Mortals</span>
+                        </div>
+                        <div class="aspect-square rounded-lg flex flex-col items-center justify-center gap-1.5 px-1" style="background: #1a1a1a;">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+                            <span class="text-[9px] text-zinc-500 truncate w-full text-center">Feel Good</span>
+                        </div>
+                        <div class="aspect-square rounded-lg flex flex-col items-center justify-center gap-1.5 px-1" style="background: #1a1a1a;">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+                            <span class="text-[9px] text-zinc-500 truncate w-full text-center">Alone, Pt. II</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Header on pure black — no gradient, no fade -->
+                <section class="bg-black pt-4 pb-3 flex items-center justify-between">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <button onclick="switchNavTab('home')" class="text-white w-9 h-9 flex items-center justify-center shrink-0 rounded-full hover:bg-zinc-900 transition">
+                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                        </button>
+                        <div class="min-w-0">
+                            <h2 class="text-xl font-bold text-white">Song History</h2>
+                            <div id="history-summary" class="text-xs text-zinc-400 font-semibold tracking-wide mt-1">244 SONGS • 11 HRS 47 MINS</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3 shrink-0">
+                        <button onclick="playSong({title:'Song History Mix', artist:'Shuffle Play'})" class="w-11 h-11 bg-white text-black rounded-full flex items-center justify-center hover:scale-105 active:scale-95 transition shadow-lg shrink-0">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>
+                        </button>
+                    </div>
+                </section>
+
+                <!-- Track list on pure black -->
+                <section class="bg-black pb-4">
+                    <div id="history-list" class="flex flex-col"></div>
+                </section>
+
+            </div>
+
+            <!-- ACTIVE SEARCH VIEW -->
+            <div id="view-search" class="hidden w-full flex flex-col flex-1 min-h-0">
+
+                <!-- Local Files header row -->
+                <div class="flex items-center gap-2 pt-2 pb-3 shrink-0">
+                    <button onclick="exitSearch()" class="text-white w-8 h-8 flex items-center justify-center shrink-0 rounded-full hover:bg-zinc-900 transition">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                    </button>
+                    <div class="flex-1 h-10 bg-zinc-900 border border-zinc-800 rounded-full flex items-center px-3 gap-2 min-w-0">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        <input id="search-input" oninput="handleSearchInput()" type="text" placeholder="Filter local files..." autocomplete="off" class="bg-transparent flex-1 text-sm text-white placeholder-zinc-500 outline-none min-w-0" />
+                        <button id="search-clear-btn" onclick="clearSearchInput()" class="hidden text-zinc-500 hover:text-white w-5 h-5 items-center justify-center rounded-full hover:bg-zinc-800 shrink-0">
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                        </button>
+                    </div>
+                    <button onclick="triggerLocalFilePicker()" class="text-zinc-400 hover:text-white w-8 h-8 flex items-center justify-center shrink-0 rounded-full hover:bg-zinc-900 transition">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"></path><polyline points="7 10 12 15 17 10"></polyline><path d="M5 19h14"></path></svg>
+                    </button>
+                </div>
+
+                <!-- Suggestions + results list -->
+                <div id="search-results-list" class="flex-1 overflow-y-auto no-scrollbar flex flex-col pb-24"></div>
+            </div>
+
+            <!-- PLAYER VIEW -->
+            <div id="view-player" class="hidden slide-panel fixed inset-0 z-[45] bg-black flex flex-col px-4 pt-6 pb-6 overflow-y-auto no-scrollbar">
+
+                <!-- Pinned header: chevron close button, like every other screen in the app -->
+                <div class="w-full flex items-center shrink-0 mb-2">
+                    <button onclick="resetPlayerToHome()" class="text-white w-10 h-10 flex items-center justify-center rounded-full hover:bg-zinc-900 active:bg-zinc-800 transition -ml-1">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                    </button>
+                </div>
+
+                <div class="flex-1 w-full flex flex-col items-center justify-center space-y-6">
+
+                <div class="relative w-[85%] aspect-square max-w-[360px] rounded-2xl overflow-hidden shadow-[0_10px_40px_rgba(0,0,0,0.6)] border border-zinc-800 bg-black flex items-center justify-center shrink-0 mx-auto">
+                    <img id="player-art-img" src="" alt="" class="hidden w-full h-full object-cover"  onerror="handleImgError(this)" />
+                    <div id="player-art-placeholder" class="w-full h-full flex items-center justify-center" style="background:#1a1a1a;">
+                        <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#52525b" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+                    </div>
+                </div>
+
+                <!-- Clean centered track details — no box -->
+                <div class="w-full text-center px-4">
+                    <div id="player-track-title" class="text-xl font-bold text-white truncate">Pavazha Malli</div>
+                    <div id="player-track-artist" class="text-sm text-zinc-400 truncate mt-1">RadioSonic Library</div>
+                </div>
+
+                <!-- Timeline / progress bar -->
+                <div class="w-full px-2">
+                    <input id="progress-slider" type="range" min="0" max="225" value="84"
+                        oninput="seekProgress(this.value)"
+                        onmousedown="beginSeek()" onmouseup="endSeek(this.value)"
+                        ontouchstart="beginSeek()" ontouchend="endSeek(this.value)"
+                        onchange="endSeek(this.value)"
+                        class="w-full h-1 rounded-full appearance-none cursor-pointer" style="accent-color:#dc2626; background:#3f3f46;" />
+                    <div class="flex justify-between mt-1.5">
+                        <span id="progress-current" class="text-[10px] text-zinc-500 font-mono">1:24</span>
+                        <span id="progress-total" class="text-[10px] text-zinc-500 font-mono">3:45</span>
+                    </div>
+                </div>
+
+                <!-- Premium playback controls -->
+                <div class="w-full flex flex-col items-center space-y-5 relative">
+                    <div class="flex items-center justify-center gap-16">
+                        <button onclick="handleSkip('prev')" class="text-white transition active:scale-90">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><polygon points="19 20 9 12 19 4 19 20"></polygon><rect x="5" y="4" width="2.5" height="16"></rect></svg>
+                        </button>
+                        <button onclick="toggleMusicPlayback()" class="w-16 h-16 bg-white text-black rounded-full flex items-center justify-center hover:scale-105 active:scale-95 transition shadow-lg shrink-0">
+                            <svg id="main-play-icon" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+                        </button>
+                        <button onclick="handleSkip('next')" class="text-white transition active:scale-90">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"></polygon><rect x="16.5" y="4" width="2.5" height="16"></rect></svg>
+                        </button>
+                    </div>
+
+                    <div class="w-full flex items-center justify-between px-14 pt-1 border-t border-zinc-900/60">
+                        <button onclick="triggerDownload()" onmousedown="startDownloadPress()" onmouseup="cancelDownloadPress()" onmouseleave="cancelDownloadPress()" ontouchstart="startDownloadPress()" ontouchend="cancelDownloadPress()" oncontextmenu="event.preventDefault(); openDownloadMenu()" id="download-action-btn" class="text-zinc-400 hover:text-emerald-400 transition flex flex-col items-center gap-1 pt-2">
+                            <span class="download-icon-slot">
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"></path><polyline points="7 10 12 15 17 10"></polyline><path d="M5 19h14"></path></svg>
+                            </span>
+                            <span id="download-action-label" class="text-[9px] tracking-wider text-zinc-500">FREE</span>
+                        </button>
+                        <button onclick="toggleLike()" id="like-action-btn" class="text-zinc-400 hover:text-rose-500 transition pt-2">
+                            <svg id="like-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z"></path></svg>
+                        </button>
+                    </div>
+
+                    <!-- Long-press / right-click popup on the download button -->
+                    <div id="download-context-menu" class="hidden absolute bg-zinc-900 border border-zinc-800 rounded-lg shadow-2xl z-50 overflow-hidden" style="bottom: 105px; left: 25%;">
+                        <button onclick="removeCurrentDownload()" class="block w-full text-left px-4 py-2.5 text-sm font-semibold text-rose-500 hover:bg-zinc-800 transition whitespace-nowrap">Remove Download</button>
+                    </div>
+                </div>
+
+                </div>
+            </div>
+        </main>
+
+        <!-- STICKY MINI PLAYER (shown above the bottom nav while browsing) -->
+        <div id="mini-player" class="hidden absolute left-0 right-0 z-10 px-3" style="bottom: 62px;">
+            <div onclick="openFullPlayerFromMini()" class="bg-zinc-900/95 border border-zinc-800 rounded-xl flex items-center gap-3 px-3 py-2 cursor-pointer active:bg-zinc-800 transition">
+                <div class="w-9 h-9 rounded-md bg-black border border-zinc-800 flex items-center justify-center shrink-0 overflow-hidden relative">
+                    <img id="mini-player-art-img" src="" alt="" class="hidden w-full h-full object-cover" onerror="handleImgError(this)" />
+                    <svg id="mini-player-art-placeholder" width="14" height="14" viewBox="0 0 24 24" fill="#dc2626"><circle cx="12" cy="12" r="9"></circle></svg>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <div id="mini-player-title" class="text-xs font-semibold text-white truncate">Pavazha Malli</div>
+                    <div id="mini-player-artist" class="text-[10px] text-zinc-400 truncate">RadioSonic Library</div>
+                </div>
+                <button onclick="event.stopPropagation(); toggleMusicPlayback();" class="w-8 h-8 rounded-full bg-white text-black flex items-center justify-center shrink-0">
+                    <svg id="mini-play-icon" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- FLOATING ACTION BUTTON: pill-shaped "Add Music" import button, bottom center -->
+        <button id="add-music-fab" onclick="triggerLocalFilePicker()" class="absolute left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 bg-red-600 hover:bg-red-500 active:scale-95 text-white rounded-full pl-3 pr-5 py-3 shadow-[0_8px_24px_rgba(0,0,0,0.7)] border border-red-400/40 transition" style="bottom: 36px; display: none;">
+            <span class="w-6 h-6 rounded-full bg-black/30 flex items-center justify-center shrink-0">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            </span>
+            <span class="text-sm font-bold tracking-wide whitespace-nowrap">Add Music</span>
+        </button>
+
+        <!-- 3. BOTTOM NAVIGATION -->
+        <nav class="absolute bottom-0 left-0 right-0 bg-zinc-950/95 border-t border-zinc-900 py-2.5 z-20">
+            <div class="flex justify-around items-center text-zinc-500 font-medium text-[10px]">
+            </div>
+        </nav>
+
+    </div>
+
+    <!-- CODE CONTROLLER ENGINE -->
+    <script>
+        let musicIsActive = true;
+        let trackIsLiked = false;
+
+        // Guaranteed fallback so a failed image NEVER shows a broken-icon box —
+        // it swaps to a clean dark placeholder with a music-note glyph instead.
+        const FALLBACK_ART_DATAURI = "data:image/svg+xml;utf8," + encodeURIComponent(
+            `<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'>
+                <rect width='200' height='200' fill='#1a1a1a'/>
+                <path d='M80 140V50l70-12v76' stroke='#52525b' stroke-width='7' fill='none' stroke-linecap='round' stroke-linejoin='round'/>
+                <circle cx='62' cy='144' r='16' stroke='#52525b' stroke-width='7' fill='none'/>
+                <circle cx='136' cy='126' r='16' stroke='#52525b' stroke-width='7' fill='none'/>
+            </svg>`
+        );
+
+        function handleImgError(imgEl) {
+            imgEl.onerror = null;
+            imgEl.src = FALLBACK_ART_DATAURI;
+        }
+
+        // ---------- DATA ----------
+
+        const favoriteSongs = [
+            { title: "Pavazha Malli",   artist: "RadioSonic Library", art: "https://images.unsplash.com/photo-1601066525716-3cca33c6d4c6?w=400&h=400&fit=crop&q=80" },
+            { title: "Universal Mix",    artist: "RadioSonic Library", art: "https://images.unsplash.com/photo-1539375665275-f9de415ef9ac?w=400&h=400&fit=crop&q=80" },
+            { title: "Unity",            artist: "TheFatRat",           art: "https://images.unsplash.com/photo-1709649246219-220dfca6f75a?w=400&h=400&fit=crop&q=80" },
+            { title: "Mortals",          artist: "Warriyo",             art: "https://images.unsplash.com/photo-1763757575623-ffafe0867aa3?w=400&h=400&fit=crop&q=80" },
+        ];
+
+        const quickPicks = [
+            { title: "Feel Good",         artist: "Syn Cole",             art: "https://images.unsplash.com/photo-1636930245053-a5503c411cd8?w=200&h=200&fit=crop&q=80" },
+            { title: "Alone, Pt. II",     artist: "Alan Walker",          art: "https://images.unsplash.com/photo-1616709062048-788acece6a51?w=200&h=200&fit=crop&q=80" },
+            { title: "Analog Hours",      artist: "RadioSonic Sessions", art: "https://images.unsplash.com/photo-1541667558913-5510fb3c7bd9?w=200&h=200&fit=crop&q=80" },
+            { title: "Static Bloom",      artist: "RadioSonic Sessions", art: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=200&h=200&fit=crop&q=80" },
+            { title: "Wooden Strings",    artist: "Acoustic Collective",  art: "https://images.unsplash.com/photo-1647265194908-6815badcc397?w=200&h=200&fit=crop&q=80" },
+            { title: "Festival Nights",   artist: "Live Circuit",         art: "https://images.unsplash.com/photo-1666289186874-0d023fe7d002?w=200&h=200&fit=crop&q=80" },
+        ];
+
+        const communityItems = [
+            { title: "Vinyl Sessions",     artist: "u/GrooveArchive",     art: "https://images.unsplash.com/photo-1601066525716-3cca33c6d4c6?w=300&h=300&fit=crop&q=80" },
+            { title: "Neon Nights",         artist: "u/AfterHoursFM",      art: "https://images.unsplash.com/photo-1539375665275-f9de415ef9ac?w=300&h=300&fit=crop&q=80" },
+            { title: "Turntable Diaries",   artist: "u/DustyDecks",        art: "https://images.unsplash.com/photo-1709649246219-220dfca6f75a?w=300&h=300&fit=crop&q=80" },
+            { title: "Crowd Frequency",     artist: "u/LiveWireAudio",     art: "https://images.unsplash.com/photo-1763757575623-ffafe0867aa3?w=300&h=300&fit=crop&q=80" },
+            { title: "Booth Sessions",      artist: "u/ClubCircuit",       art: "https://images.unsplash.com/photo-1636930245053-a5503c411cd8?w=300&h=300&fit=crop&q=80" },
+            { title: "Purple Frequencies",  artist: "u/MixTapeCollective", art: "https://images.unsplash.com/photo-1616709062048-788acece6a51?w=300&h=300&fit=crop&q=80" },
+        ];
+
+        const albumsForYou = [
+            { title: "Analog Hours",     artist: "RadioSonic Sessions", art: "https://images.unsplash.com/photo-1541667558913-5510fb3c7bd9?w=300&h=300&fit=crop&q=80" },
+            { title: "Static Bloom",     artist: "RadioSonic Sessions", art: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=300&h=300&fit=crop&q=80" },
+            { title: "Wooden Strings",   artist: "Acoustic Collective",  art: "https://images.unsplash.com/photo-1647265194908-6815badcc397?w=300&h=300&fit=crop&q=80" },
+            { title: "Live Session",     artist: "Open Mic Records",     art: "https://images.unsplash.com/photo-1648237409808-aa4649c07ec8?w=300&h=300&fit=crop&q=80" },
+            { title: "Color Theory",     artist: "RadioSonic Sessions", art: "https://images.unsplash.com/photo-1732950092748-04ee6e485bda?w=300&h=300&fit=crop&q=80" },
+            { title: "Festival Nights",  artist: "Live Circuit",         art: "https://images.unsplash.com/photo-1666289186874-0d023fe7d002?w=300&h=300&fit=crop&q=80" },
+        ];
+
+        // Song History track list
+        const historyTracks = [
+            { title: "Pavazha Malli",   artist: "RadioSonic Library",   art: "https://images.unsplash.com/photo-1601066525716-3cca33c6d4c6?w=150&h=150&fit=crop&q=80" },
+            { title: "Universal Mix",    artist: "RadioSonic Library",   art: "https://images.unsplash.com/photo-1539375665275-f9de415ef9ac?w=150&h=150&fit=crop&q=80" },
+            { title: "Unity",            artist: "TheFatRat",             art: "https://images.unsplash.com/photo-1709649246219-220dfca6f75a?w=150&h=150&fit=crop&q=80" },
+            { title: "Mortals",          artist: "Warriyo",                art: "https://images.unsplash.com/photo-1763757575623-ffafe0867aa3?w=150&h=150&fit=crop&q=80" },
+            { title: "Feel Good",        artist: "Syn Cole",                art: "https://images.unsplash.com/photo-1636930245053-a5503c411cd8?w=150&h=150&fit=crop&q=80" },
+            { title: "Alone, Pt. II",    artist: "Alan Walker",             art: "https://images.unsplash.com/photo-1616709062048-788acece6a51?w=150&h=150&fit=crop&q=80" },
+            { title: "Analog Hours",     artist: "RadioSonic Sessions",    art: "https://images.unsplash.com/photo-1541667558913-5510fb3c7bd9?w=150&h=150&fit=crop&q=80" },
+            { title: "Static Bloom",     artist: "RadioSonic Sessions",    art: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=150&h=150&fit=crop&q=80" },
+            { title: "Wooden Strings",   artist: "Acoustic Collective",     art: "https://images.unsplash.com/photo-1647265194908-6815badcc397?w=150&h=150&fit=crop&q=80" },
+            { title: "Live Session",     artist: "Open Mic Records",        art: "https://images.unsplash.com/photo-1648237409808-aa4649c07ec8?w=150&h=150&fit=crop&q=80" },
+            { title: "Color Theory",     artist: "RadioSonic Sessions",    art: "https://images.unsplash.com/photo-1732950092748-04ee6e485bda?w=150&h=150&fit=crop&q=80" },
+            { title: "Festival Nights",  artist: "Live Circuit",            art: "https://images.unsplash.com/photo-1666289186874-0d023fe7d002?w=150&h=150&fit=crop&q=80" },
+        ];
+
+        // ---------- BUILDERS ----------
+
+        function buildFavoriteCard(item) {
+            const card = document.createElement('div');
+            card.className = "cursor-pointer group";
+            card.onclick = () => playSong(item);
+            card.innerHTML = `
+                <div class="w-full aspect-square rounded-xl overflow-hidden bg-black border border-zinc-800 relative flex items-center justify-center">
+                    <img src="${item.art}" alt="${item.title}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300"  onerror="handleImgError(this)" />
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent"></div>
+                    <div class="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition flex items-center justify-center">
+                        <i class="fa-solid fa-play text-white text-xl opacity-0 group-hover:opacity-100 transition"></i>
+                    </div>
+                </div>
+                <div class="mt-1.5">
+                    <div class="text-xs font-semibold text-white truncate">${item.title}</div>
+                    <div class="text-[10px] text-zinc-400 truncate">${item.artist}</div>
+                </div>
+            `;
+            return card;
+        }
+
+        function buildQuickPickRow(item) {
+            const row = document.createElement('div');
+            row.className = "flex items-center space-x-3 py-2 cursor-pointer active:bg-zinc-950 transition";
+            row.onclick = () => playSong(item);
+            row.innerHTML = `
+                <div class="w-10 h-10 rounded-lg overflow-hidden bg-black border border-zinc-800 shrink-0">
+                    <img src="${item.art}" alt="${item.title}" class="w-full h-full object-cover"  onerror="handleImgError(this)" />
+                </div>
+                <div class="min-w-0 flex-1">
+                    <div class="text-xs font-semibold text-white truncate">${item.title}</div>
+                    <div class="text-[10px] text-zinc-400 truncate">${item.artist}</div>
+                </div>
+            `;
+            return row;
+        }
+
+        function buildCarouselCard(item) {
+            const card = document.createElement('div');
+            card.className = "shrink-0 w-24 cursor-pointer group";
+            card.onclick = () => playSong(item);
+            card.innerHTML = `
+                <div class="w-24 h-24 rounded-lg overflow-hidden bg-black border border-zinc-800 relative flex items-center justify-center">
+                    <img src="${item.art}" alt="${item.title}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300"  onerror="handleImgError(this)" />
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent"></div>
+                    <div class="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition flex items-center justify-center">
+                        <i class="fa-solid fa-play text-white text-sm opacity-0 group-hover:opacity-100 transition"></i>
+                    </div>
+                </div>
+                <div class="mt-1">
+                    <div class="text-[11px] font-semibold text-white truncate">${item.title}</div>
+                    <div class="text-[9px] text-zinc-400 truncate">${item.artist}</div>
+                </div>
+            `;
+            return card;
+        }
+
+        // ---------- LOCAL FILES (offline MP3 player, no network calls) ----------
+
+        let localAudioFiles = []; // { id, name, format, sizeLabel, duration, durationLabel, url, file }
+        let localFileIdCounter = 0;
+
+        // ---------- TOP TAB BAR (Music / Albums / Favorites / Playlists / Downloads) ----------
+
+        // Every sample track available across the app, pooled together for random shuffling
+        const allSampleTracksPool = [...favoriteSongs, ...quickPicks, ...communityItems, ...albumsForYou, ...historyTracks];
+
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function renderTopTabContent(tabName) {
+            const container = document.getElementById('top-tab-content');
+            container.innerHTML = '';
+
+            const randomTracks = shuffleArray(allSampleTracksPool).slice(0, 8);
+            randomTracks.forEach((item) => container.appendChild(buildQuickPickRow(item)));
+        }
+
+        function switchTopTab(tabName, btnEl) {
+            document.querySelectorAll('.top-tab-btn').forEach((btn) => {
+                btn.classList.remove('bg-red-600', 'border-red-600', 'text-white');
+                btn.classList.add('bg-zinc-900', 'border-zinc-800', 'text-zinc-400');
+            });
+            btnEl.classList.remove('bg-zinc-900', 'border-zinc-800', 'text-zinc-400');
+            btnEl.classList.add('bg-red-600', 'border-red-600', 'text-white');
+
+            currentTopTab = tabName;
+            updateAddMusicFab();
+            renderTopTabContent(tabName);
+        }
+
+        // The Add Music FAB only belongs on the Downloads tab of the main screen
+        let currentTopTab = 'music';
+
+        function updateAddMusicFab() {
+            const fab = document.getElementById('add-music-fab');
+            if (!fab) return;
+            const homeVisible = !document.getElementById('view-home').classList.contains('hidden');
+            const playerHidden = document.getElementById('view-player').classList.contains('hidden');
+            const show = currentTopTab === 'downloads' && homeVisible && playerHidden;
+            fab.style.display = show ? '' : 'none';
+            fab.style.bottom = (hasActiveTrack && playerHidden) ? '124px' : '36px';
+        }
+
+        function triggerLocalFilePicker() {
+            document.getElementById('local-file-input').click();
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+        }
+
+        function formatDurationLabel(seconds) {
+            if (!isFinite(seconds) || seconds <= 0) return '--:--';
+            const m = Math.floor(seconds / 60);
+            const s = Math.floor(seconds % 60);
+            return `${m}:${s.toString().padStart(2, '0')}`;
+        }
+
+        function updateLocalFilesSummary() {
+            const el = document.getElementById('local-files-summary');
+            if (!el) return;
+            el.innerText = localAudioFiles.length === 0
+                ? 'No local files loaded yet'
+                : `${localAudioFiles.length} local file${localAudioFiles.length === 1 ? '' : 's'} loaded`;
+        }
+
+        // Handles files picked via the native <input type="file"> dialog
+        function handleLocalFilesSelected(event) {
+            const files = Array.from(event.target.files || []);
+            if (files.length === 0) return;
+
+            files.forEach((file) => {
+                const nameParts = file.name.split('.');
+                const format = nameParts.length > 1 ? nameParts.pop().toUpperCase() : 'AUDIO';
+                const displayName = nameParts.join('.') || file.name;
+
+                const entry = {
+                    id: 'local_' + (localFileIdCounter++),
+                    name: displayName,
+                    format: format,
+                    sizeLabel: formatFileSize(file.size),
+                    duration: null,
+                    durationLabel: '--:--',
+                    url: URL.createObjectURL(file),
+                    file: file
+                };
+                localAudioFiles.push(entry);
+                probeLocalFileDuration(entry);
+            });
+
+            updateLocalFilesSummary();
+            renderLocalFilesList(document.getElementById('search-input').value.trim());
+
+            // Reset the input so selecting the same file(s) again still fires onchange
+            event.target.value = '';
+
+            // Jump straight to the Local Files tab so the newly loaded files are visible
+            switchNavTab('search');
+        }
+
+        // Reads audio duration in the background without playing it, then updates that row
+        function probeLocalFileDuration(entry) {
+            const probe = new Audio();
+            probe.preload = 'metadata';
+            probe.src = entry.url;
+            probe.addEventListener('loadedmetadata', () => {
+                entry.duration = probe.duration;
+                entry.durationLabel = formatDurationLabel(probe.duration);
+                const durationEl = document.getElementById('duration-' + entry.id);
+                if (durationEl) durationEl.innerText = entry.durationLabel;
+            });
+        }
+
+        function handleSearchInput() {
+            const query = document.getElementById('search-input').value.trim();
+            const clearBtn = document.getElementById('search-clear-btn');
+
+            if (query.length > 0) {
+                clearBtn.classList.remove('hidden');
+                clearBtn.classList.add('flex');
+            } else {
+                clearBtn.classList.add('hidden');
+                clearBtn.classList.remove('flex');
+            }
+
+            renderLocalFilesList(query);
+        }
+
+        function renderLocalFilesList(filterQuery) {
+            const list = document.getElementById('search-results-list');
+            list.innerHTML = '';
+
+            if (localAudioFiles.length === 0) {
+                list.innerHTML = `
+                    <div class="text-center text-zinc-500 text-sm pt-16 px-6">
+                        No audio files loaded yet.<br/>Tap the + above, or use "Load Folder / Pick Audio Files" on Home.
+                    </div>`;
+                return;
+            }
+
+            const query = (filterQuery || '').toLowerCase();
+            const filtered = query
+                ? localAudioFiles.filter(f => f.name.toLowerCase().includes(query))
+                : localAudioFiles;
+
+            if (filtered.length === 0) {
+                list.innerHTML = '<div class="text-center text-zinc-500 text-sm pt-10">No matching files</div>';
+                return;
+            }
+
+            filtered.forEach((entry) => list.appendChild(buildLocalFileRow(entry)));
+        }
+
+        function buildLocalFileRow(entry) {
+            const row = document.createElement('div');
+            row.className = "flex items-center gap-3 py-2.5 px-1 cursor-pointer active:bg-zinc-950 transition";
+            row.onclick = () => playLocalFile(entry);
+            row.innerHTML = `
+                <div class="w-11 h-11 shrink-0 flex items-center justify-center bg-black border border-zinc-800" style="border-radius:4px;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <div class="text-sm font-semibold text-white truncate">${entry.name}</div>
+                    <div class="text-[11px] text-zinc-400 truncate">${entry.format} • ${entry.sizeLabel} • <span id="duration-${entry.id}">${entry.durationLabel}</span></div>
+                </div>
+            `;
+            return row;
+        }
+
+        function clearSearchInput() {
+            document.getElementById('search-input').value = '';
+            document.getElementById('search-clear-btn').classList.add('hidden');
+            document.getElementById('search-clear-btn').classList.remove('flex');
+            document.getElementById('search-input').focus();
+            renderLocalFilesList('');
+        }
+
+        function exitSearch() {
+            switchNavTab('home');
+        }
+
+        // Plays a local file directly from its object URL — fully offline, no network calls.
+        function playLocalFile(entry) {
+            currentTrackTitle = entry.name;
+            currentTrackArt = null;
+
+            document.getElementById('player-track-title').innerText = entry.name;
+            document.getElementById('player-track-artist').innerText = `${entry.format} • ${entry.sizeLabel}`;
+            document.getElementById('mini-player-title').innerText = entry.name;
+            document.getElementById('mini-player-artist').innerText = `${entry.format} • ${entry.sizeLabel}`;
+            setPlayerArt(null);
+            setMiniPlayerArt(null);
+            hasActiveTrack = true;
+
+            document.getElementById('view-home').classList.add('hidden');
+            document.getElementById('view-search').classList.add('hidden');
+            document.getElementById('view-library').classList.add('hidden');
+            document.getElementById('view-downloads').classList.add('hidden');
+            slideInPanel(document.getElementById('view-player'));
+            document.getElementById('app-header').classList.add('hidden');
+            updateMiniPlayerVisibility();
+
+            audioEl.dataset.retried = '';
+            isSeeking = false;
+            audioEl.src = entry.url;
+            audioEl.load();
+            audioEl.currentTime = 0;
+            audioEl.play().then(() => setPlayIconState(true)).catch(() => setPlayIconState(false));
+
+            refreshDownloadButtonForCurrentTrack();
+        }
+
+
+        // ---------- SONG HISTORY (LIBRARY) ----------
+
+
+        function buildHistoryRow(item) {
+            const row = document.createElement('div');
+            row.className = "flex items-center gap-3 py-2.5 border-b border-zinc-900 cursor-pointer active:bg-zinc-950 transition";
+            row.innerHTML = `
+                <div onclick="playSong(${JSON.stringify(item).replace(/"/g, '&quot;')})" class="flex items-center gap-3 flex-1 min-w-0">
+                    <div class="w-11 h-11 rounded-md overflow-hidden bg-black border border-zinc-800 shrink-0">
+                        <img src="${item.art}" alt="${item.title}" class="w-full h-full object-cover"  onerror="handleImgError(this)" />
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="text-sm font-semibold text-white truncate">${item.title}</div>
+                        <div class="text-[11px] text-zinc-400 truncate">${item.artist}</div>
+                    </div>
+                </div>
+                <button onclick="event.stopPropagation(); alert('More options for ${item.title}')" class="text-zinc-500 hover:text-white w-7 h-7 shrink-0 flex items-center justify-center rounded-full hover:bg-zinc-800 transition">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="19" r="1.8"></circle></svg>
+                </button>
+            `;
+            return row;
+        }
+
+        // Counts the actual rows rendered in the history list and updates the summary text live
+        function updateHistorySummary() {
+            const list = document.getElementById('history-list');
+            const count = list.children.length;
+            document.getElementById('history-summary').innerText = `${count} SONGS • 11 HRS 47 MINS`;
+        }
+
+        function renderHistoryList() {
+            const list = document.getElementById('history-list');
+            list.innerHTML = '';
+            historyTracks.forEach((track) => list.appendChild(buildHistoryRow(track)));
+            updateHistorySummary();
+        }
+
+        // ---------- DOWNLOADED MUSIC ----------
+
+        // Downloaded playlists (placeholder demo data)
+        const downloadedPlaylists = [
+            { title: "Favorites",        count: "12 songs" },
+            { title: "RadioSonic Mixes", count: "8 songs" },
+            { title: "Late Night Drive", count: "15 songs" },
+            { title: "Workout Energy",   count: "10 songs" },
+        ];
+
+        let currentDownloadFilter = 'songs';
+
+        function selectDownloadFilter(btn) {
+            document.querySelectorAll('.download-pill').forEach(pill => {
+                pill.classList.remove('bg-red-600', 'text-white', 'border-red-600');
+                pill.classList.add('border-zinc-700', 'text-white');
+            });
+            btn.classList.remove('border-zinc-700');
+            btn.classList.add('bg-red-600', 'text-white', 'border-red-600');
+
+            currentDownloadFilter = btn.getAttribute('data-filter');
+            renderDownloadsList();
+        }
+
+        // Downloaded track row with a styled placeholder square instead of real artwork
+        function buildDownloadRow(item) {
+            const row = document.createElement('div');
+            row.className = "flex items-center gap-3 py-2.5 border-b border-zinc-900 cursor-pointer active:bg-zinc-950 transition";
+            row.innerHTML = `
+                <div onclick="playSong(${JSON.stringify(item).replace(/"/g, '&quot;')})" class="flex items-center gap-3 flex-1 min-w-0">
+                    <div class="w-11 h-11 rounded-md flex items-center justify-center shrink-0" style="background: #1a1a1a;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="text-sm font-semibold text-white truncate">${item.title}</div>
+                        <div class="text-[11px] text-zinc-400 truncate">${item.artist}</div>
+                    </div>
+                </div>
+                <button onclick="event.stopPropagation(); alert('More options for ${item.title}')" class="text-zinc-500 hover:text-white w-7 h-7 shrink-0 flex items-center justify-center rounded-full hover:bg-zinc-800 transition">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="19" r="1.8"></circle></svg>
+                </button>
+            `;
+            return row;
+        }
+
+        // Downloaded playlist row: folder-style icon, title, track count
+        function buildPlaylistRow(item) {
+            const row = document.createElement('div');
+            row.className = "flex items-center gap-3 py-2.5 border-b border-zinc-900 cursor-pointer active:bg-zinc-950 transition";
+            row.onclick = () => alert(`Opening playlist: ${item.title}`);
+            row.innerHTML = `
+                <div class="w-11 h-11 rounded-md flex items-center justify-center shrink-0" style="background: #1a1a1a;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle><line x1="21" y1="5" x2="21" y2="13"></line></svg>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <div class="text-sm font-semibold text-white truncate">${item.title}</div>
+                    <div class="text-[11px] text-zinc-400 truncate">Playlist • ${item.count}</div>
+                </div>
+                <button onclick="event.stopPropagation(); alert('More options for ${item.title}')" class="text-zinc-500 hover:text-white w-7 h-7 shrink-0 flex items-center justify-center rounded-full hover:bg-zinc-800 transition">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="19" r="1.8"></circle></svg>
+                </button>
+            `;
+            return row;
+        }
+
+        // Downloaded album card: premium grid tile with real artwork
+        function buildDownloadAlbumCard(item) {
+            const card = document.createElement('div');
+            card.className = "cursor-pointer group";
+            card.onclick = () => playSong(item);
+            card.innerHTML = `
+                <div class="w-full aspect-square rounded-lg overflow-hidden bg-black border border-zinc-800 relative flex items-center justify-center">
+                    <img src="${item.art}" alt="${item.title}" onerror="handleImgError(this)" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent"></div>
+                    <div class="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition flex items-center justify-center">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="white" class="opacity-0 group-hover:opacity-100 transition"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>
+                    </div>
+                    <span class="absolute top-1 left-1 bg-zinc-900 border border-zinc-800 text-[8px] px-1.5 py-0.5 rounded text-zinc-300 font-mono tracking-widest">ALBUM</span>
+                </div>
+                <div class="mt-1.5">
+                    <div class="text-xs font-semibold text-white truncate">${item.title}</div>
+                    <div class="text-[10px] text-zinc-400 truncate">${item.artist}</div>
+                </div>
+            `;
+            return card;
+        }
+
+        // Mutable store of actually "downloaded" tracks — seeded with a demo default,
+        // but real add/remove from the player screen updates this array live.
+        let downloadedTracks = historyTracks.slice(0, 6).map(t => ({ ...t }));
+
+        function renderDownloadsList() {
+            const list = document.getElementById('downloads-list');
+            list.innerHTML = '';
+
+            if (currentDownloadFilter === 'songs') {
+                list.className = "flex flex-col pb-24";
+                if (downloadedTracks.length === 0) {
+                    const empty = document.createElement('div');
+                    empty.className = "text-sm text-zinc-500 pt-6";
+                    empty.innerText = "No songs downloaded yet.";
+                    list.appendChild(empty);
+                } else {
+                    downloadedTracks.forEach((track) => list.appendChild(buildDownloadRow(track)));
+                }
+            } else if (currentDownloadFilter === 'playlists') {
+                list.className = "flex flex-col pb-24";
+                downloadedPlaylists.forEach((pl) => list.appendChild(buildPlaylistRow(pl)));
+            } else if (currentDownloadFilter === 'albums') {
+                list.className = "grid grid-cols-2 gap-3 pb-24";
+                albumsForYou.forEach((album) => list.appendChild(buildDownloadAlbumCard(album)));
+            }
+        }
+
+        // ---------- VOICE ASSISTANT OVERLAY ----------
+
+        function openVoiceAssistant() {
+            document.getElementById('voice-backdrop').classList.remove('hidden');
+        }
+
+        function closeVoiceAssistant(evt) {
+            if (evt) evt.stopPropagation();
+            document.getElementById('voice-backdrop').classList.add('hidden');
+        }
+
+        // ---------- APP INFO OVERLAY (opens on top of Account, back reveals Account) ----------
+
+        function openAppInfo(evt) {
+            if (evt) evt.stopPropagation();
+            document.getElementById('app-info-backdrop').classList.remove('hidden');
+        }
+
+        function closeAppInfo(evt) {
+            if (evt) evt.stopPropagation();
+            document.getElementById('app-info-backdrop').classList.add('hidden');
+        }
+
+        // ---------- SETTINGS OVERLAY (opens on top of Account, back reveals Account) ----------
+
+        function openSettings(evt) {
+            if (evt) evt.stopPropagation();
+            document.getElementById('settings-backdrop').classList.remove('hidden');
+        }
+
+        function closeSettings(evt) {
+            if (evt) evt.stopPropagation();
+            document.getElementById('settings-backdrop').classList.add('hidden');
+        }
+
+        // ---------- NETWORK OVERLAY (opens on top of Settings, back reveals Settings) ----------
+
+        function openNetwork(evt) {
+            if (evt) evt.stopPropagation();
+            document.getElementById('network-backdrop').classList.remove('hidden');
+        }
+
+        function closeNetwork(evt) {
+            if (evt) evt.stopPropagation();
+            document.getElementById('network-backdrop').classList.add('hidden');
+        }
+
+        // ---------- MUSIC PREFERENCE OVERLAY (opens on top of Settings, back reveals Settings) ----------
+
+        // Genre-representative photography (instruments, stages, performance scenes) rather than
+        // real artist photos, since real celebrity likenesses aren't used in this app.
+        const musicGenres = [
+            { name: "Phonk / Drift",    art: "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=300&h=300&fit=crop&q=80" },
+            { name: "Bollywood",        art: "https://images.unsplash.com/photo-1601066525716-3cca33c6d4c6?w=300&h=300&fit=crop&q=80" },
+            { name: "Indie India",      art: "https://images.unsplash.com/photo-1524368535928-5b5e00ddc76b?w=300&h=300&fit=crop&q=80" },
+            { name: "South Regional",   art: "https://images.unsplash.com/photo-1514320291840-2e0a9bf2a9ae?w=300&h=300&fit=crop&q=80" },
+            { name: "Punjabi Pop",      art: "https://images.unsplash.com/photo-1571266028243-e4bb35e2b93c?w=300&h=300&fit=crop&q=80" },
+            { name: "Pop",              art: "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=300&h=300&fit=crop&q=80" },
+            { name: "Hip-Hop & Rap",    art: "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=300&h=300&fit=crop&q=80" },
+            { name: "EDM / Dance",      art: "https://images.unsplash.com/photo-1571266028243-e4bb35e2b93c?w=300&h=300&fit=crop&q=80" },
+            { name: "Rock & Alt",       art: "https://images.unsplash.com/photo-1498038432885-c6f3f1b912ee?w=300&h=300&fit=crop&q=80" },
+            { name: "R&B / Soul",       art: "https://images.unsplash.com/photo-1516280440614-37939bbacd81?w=300&h=300&fit=crop&q=80" },
+            { name: "K-Pop",            art: "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=300&h=300&fit=crop&q=80" },
+            { name: "Devotional",       art: "https://images.unsplash.com/photo-1478147427282-58a87a120781?w=300&h=300&fit=crop&q=80" },
+            { name: "Lo-Fi Beats",      art: "https://images.unsplash.com/photo-1415201364774-f6f0bb35f28f?w=300&h=300&fit=crop&q=80" },
+            { name: "Indian Classical", art: "https://images.unsplash.com/photo-1465847899084-d164df4dedc6?w=300&h=300&fit=crop&q=80" },
+        ];
+
+        // Pre-selected as a sensible starting default
+        let selectedGenres = new Set(["Bollywood", "Pop"]);
+
+        function buildGenreCard(genre) {
+            const isSelected = selectedGenres.has(genre.name);
+            const card = document.createElement('div');
+            card.className = "cursor-pointer group";
+            card.dataset.genre = genre.name;
+            card.onclick = () => toggleGenreSelection(card, genre.name);
+            card.innerHTML = `
+                <div class="w-full aspect-square rounded-xl overflow-hidden bg-black border relative flex items-center justify-center transition ${isSelected ? 'border-red-600' : 'border-zinc-800'}">
+                    <img src="${genre.art}" alt="${genre.name}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" onerror="handleImgError(this)" />
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent"></div>
+                    <div class="genre-check absolute top-2 right-2 w-6 h-6 rounded-full flex items-center justify-center border-2 transition ${isSelected ? 'bg-red-600 border-red-600' : 'bg-black/40 border-white/70'}">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="${isSelected ? '' : 'hidden'} genre-check-icon"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                    </div>
+                    <div class="absolute bottom-0 left-0 right-0 p-2.5">
+                        <div class="text-sm font-bold text-white truncate">${genre.name}</div>
+                    </div>
+                </div>
+            `;
+            return card;
+        }
+
+        function toggleGenreSelection(card, name) {
+            const isNowSelected = !selectedGenres.has(name);
+            if (isNowSelected) {
+                selectedGenres.add(name);
+            } else {
+                selectedGenres.delete(name);
+            }
+
+            const imgWrap = card.querySelector('.aspect-square');
+            const check = card.querySelector('.genre-check');
+            const checkIcon = card.querySelector('.genre-check-icon');
+
+            imgWrap.classList.toggle('border-red-600', isNowSelected);
+            imgWrap.classList.toggle('border-zinc-800', !isNowSelected);
+            check.classList.toggle('bg-red-600', isNowSelected);
+            check.classList.toggle('border-red-600', isNowSelected);
+            check.classList.toggle('bg-black/40', !isNowSelected);
+            check.classList.toggle('border-white/70', !isNowSelected);
+            checkIcon.classList.toggle('hidden', !isNowSelected);
+        }
+
+        function renderGenreGrid() {
+            const grid = document.getElementById('genre-grid');
+            grid.innerHTML = '';
+            musicGenres.forEach((genre) => grid.appendChild(buildGenreCard(genre)));
+        }
+
+        function openMusicPreference(evt) {
+            if (evt) evt.stopPropagation();
+            renderGenreGrid();
+            document.getElementById('music-preference-backdrop').classList.remove('hidden');
+        }
+
+        function closeMusicPreference(evt) {
+            if (evt) evt.stopPropagation();
+            document.getElementById('music-preference-backdrop').classList.add('hidden');
+        }
+
+        // ---------- EQUALIZER OVERLAY (opens on top of Settings, back reveals Settings) ----------
+
+        const eqBands = [
+            { freq: "60"  },
+            { freq: "150" },
+            { freq: "400" },
+            { freq: "1k"  },
+            { freq: "3k"  },
+            { freq: "9k"  },
+        ];
+
+        const eqPresets = {
+            Balance: [0, 0, 0, 0, 0, 0],
+            Bass:    [8, 6, 3, 0, -2, -4],
+            Pop:     [-2, -1, 0, 3, 4, 2],
+            Rock:    [5, 4, 0, -2, 3, 5],
+            Custom:  [0, 0, 0, 0, 0, 0],
+        };
+
+        const eqPresetDescriptions = {
+            Balance: "A natural sound with well-balanced frequencies.",
+            Bass:    "Deep, punchy low-end built for bass-heavy tracks.",
+            Pop:     "Bright, forward vocals with a lively low-mid lift.",
+            Rock:    "Scooped mids with boosted highs and lows for guitars.",
+            Custom:  "Your personalized curve — drag any band to fine-tune it.",
+        };
+
+        let eqValues = [...eqPresets.Balance];
+        let eqActivePreset = 'Balance';
+        let eqKnobEls = [];
+        let eqFillEls = [];
+        let eqTrackHeight = 0;
+
+        function eqValueToY(value) {
+            // value range -12..12 mapped to 0..trackHeight (top = +12, bottom = -12)
+            return ((12 - value) / 24) * eqTrackHeight;
+        }
+
+        function eqYToValue(y) {
+            const raw = 12 - (y / eqTrackHeight) * 24;
+            return Math.max(-12, Math.min(12, Math.round(raw)));
+        }
+
+        function updateEqValueLabels() {
+            eqBands.forEach((b, i) => {
+                const el = document.getElementById('eq-value-' + i);
+                if (el) {
+                    const v = eqValues[i];
+                    el.innerText = (v > 0 ? '+' : '') + v;
+                }
+            });
+        }
+
+        function refreshEqVisual() {
+            eqBands.forEach((b, i) => {
+                const y = eqValueToY(eqValues[i]);
+                const knob = eqKnobEls[i];
+                const fill = eqFillEls[i];
+                if (knob) knob.style.top = y + 'px';
+                if (fill) {
+                    fill.style.top = y + 'px';
+                    fill.style.height = (eqTrackHeight - y) + 'px';
+                }
+            });
+            updateEqValueLabels();
+        }
+
+        function highlightActivePreset() {
+            document.querySelectorAll('.eq-preset-btn').forEach((btn) => {
+                const isActive = btn.dataset.preset === eqActivePreset;
+                btn.style.borderColor = isActive ? '#ffffff' : 'transparent';
+                btn.style.boxShadow = isActive ? '0 0 0 2px rgba(255,255,255,0.15)' : 'none';
+            });
+        }
+
+        function applyEqPreset(name) {
+            eqValues = [...eqPresets[name]];
+            eqActivePreset = name;
+            refreshEqVisual();
+            highlightActivePreset();
+        }
+
+        function attachEqKnobDrag(knob, index, area) {
+            function onMove(ev) {
+                const rect = area.getBoundingClientRect();
+                let relY = ev.clientY - rect.top;
+                relY = Math.max(0, Math.min(rect.height, relY));
+                eqValues[index] = eqYToValue(relY);
+                knob.style.top = relY + 'px';
+                const fill = eqFillEls[index];
+                if (fill) {
+                    fill.style.top = relY + 'px';
+                    fill.style.height = (eqTrackHeight - relY) + 'px';
+                }
+                updateEqValueLabels();
+                if (eqActivePreset !== 'Custom') {
+                    eqActivePreset = 'Custom';
+                    highlightActivePreset();
+                }
+                // Persist the edit into the Custom preset so it's remembered
+                // when the user switches to another preset and back.
+                eqPresets.Custom = [...eqValues];
+            }
+            function onUp(ev) {
+                try { knob.releasePointerCapture(ev.pointerId); } catch (e) {}
+                knob.removeEventListener('pointermove', onMove);
+                knob.removeEventListener('pointerup', onUp);
+            }
+            knob.addEventListener('pointerdown', function (ev) {
+                ev.preventDefault();
+                try { knob.setPointerCapture(ev.pointerId); } catch (e) {}
+                knob.addEventListener('pointermove', onMove);
+                knob.addEventListener('pointerup', onUp);
+            });
+        }
+
+        function buildEqBandColumn(band, index, area) {
+            const col = document.createElement('div');
+            col.className = "absolute top-0 bottom-0";
+            const xPercent = ((index + 0.5) / eqBands.length) * 100;
+            col.style.left = xPercent + '%';
+            col.style.transform = 'translateX(-50%)';
+
+            // Full-height faint background rail
+            const rail = document.createElement('div');
+            rail.className = "absolute inset-y-0 left-1/2 -translate-x-1/2 w-px bg-zinc-800";
+            col.appendChild(rail);
+
+            // Red fill line from the knob down to the bottom of the track
+            const fill = document.createElement('div');
+            fill.className = "absolute left-1/2 -translate-x-1/2 w-[3px] rounded-full";
+            fill.style.background = '#dc2626';
+            col.appendChild(fill);
+            eqFillEls[index] = fill;
+
+            // Ring-style knob (hollow center, red border)
+            const knob = document.createElement('div');
+            knob.className = "eq-knob absolute left-1/2 w-6 h-6 rounded-full cursor-grab active:cursor-grabbing touch-none bg-zinc-900";
+            knob.style.transform = 'translate(-50%, -50%)';
+            knob.style.border = '2.5px solid #dc2626';
+            knob.style.boxShadow = '0 0 8px rgba(220,38,38,0.55)';
+
+            col.appendChild(knob);
+            area.appendChild(col);
+            eqKnobEls[index] = knob;
+            attachEqKnobDrag(knob, index, area);
+        }
+
+        function buildEqValueLabel(band, index) {
+            const wrap = document.createElement('div');
+            wrap.className = "absolute top-0";
+            const xPercent = ((index + 0.5) / eqBands.length) * 100;
+            wrap.style.left = xPercent + '%';
+            wrap.style.transform = 'translateX(-50%)';
+            wrap.innerHTML = `<span id="eq-value-${index}" class="text-sm font-bold text-zinc-300 whitespace-nowrap">0</span>`;
+            return wrap;
+        }
+
+        function buildEqFreqLabel(band, index) {
+            const wrap = document.createElement('div');
+            wrap.className = "absolute top-0";
+            const xPercent = ((index + 0.5) / eqBands.length) * 100;
+            wrap.style.left = xPercent + '%';
+            wrap.style.transform = 'translateX(-50%)';
+            wrap.innerHTML = `<span class="text-[11px] font-mono text-zinc-500 whitespace-nowrap">${band.freq}</span>`;
+            return wrap;
+        }
+
+        function buildEqPresetButton(name) {
+            const btn = document.createElement('button');
+            btn.className = "eq-preset-btn h-14 rounded-2xl bg-red-600 flex items-center justify-center transition border-2";
+            btn.style.borderColor = 'transparent';
+            btn.dataset.preset = name;
+            btn.onclick = () => applyEqPreset(name);
+            btn.innerHTML = `<span class="text-white text-sm font-bold tracking-wide truncate px-2">${name}</span>`;
+            return btn;
+        }
+
+        function renderEqualizer() {
+            const area = document.getElementById('eq-track-area');
+            area.innerHTML = '';
+            eqKnobEls = [];
+            eqFillEls = [];
+
+            const rect = area.getBoundingClientRect();
+            eqTrackHeight = rect.height;
+
+            eqBands.forEach((band, i) => buildEqBandColumn(band, i, area));
+
+            const valuesRow = document.getElementById('eq-value-labels');
+            valuesRow.innerHTML = '';
+            eqBands.forEach((band, i) => valuesRow.appendChild(buildEqValueLabel(band, i)));
+
+            const labelsRow = document.getElementById('eq-freq-labels');
+            labelsRow.innerHTML = '';
+            eqBands.forEach((band, i) => labelsRow.appendChild(buildEqFreqLabel(band, i)));
+
+            const presetsRow = document.getElementById('eq-presets-row');
+            presetsRow.innerHTML = '';
+            Object.keys(eqPresets).forEach((name) => presetsRow.appendChild(buildEqPresetButton(name)));
+
+            refreshEqVisual();
+            highlightActivePreset();
+        }
+
+        function openEqualizer(evt) {
+            if (evt) evt.stopPropagation();
+            document.getElementById('equalizer-backdrop').classList.remove('hidden');
+            requestAnimationFrame(renderEqualizer);
+        }
+
+        function closeEqualizer(evt) {
+            if (evt) evt.stopPropagation();
+            document.getElementById('equalizer-backdrop').classList.add('hidden');
+        }
+
+        function saveMusicPreferences() {
+            const count = selectedGenres.size;
+            alert(count > 0 ? `Saved! We'll feature ${[...selectedGenres].join(', ')} on your Home feed.` : 'No genres selected — showing our general picks instead.');
+            closeMusicPreference();
+        }
+
+        // ---------- RENDER ----------
+
+        // Builds one full-width swipeable "page" containing a stack of track rows
+        function buildScrollMusicPage(items) {
+            const page = document.createElement('div');
+            page.className = "w-full shrink-0 flex flex-col";
+            page.style.scrollSnapAlign = 'start';
+            page.style.scrollSnapStop = 'always';
+            items.forEach((item) => page.appendChild(buildQuickPickRow(item)));
+            return page;
+        }
+
+        function renderHomeSections() {
+            // Scroll Music section was removed from Home — nothing left to render here.
+        }
+
+        // ---------- PLAYER ----------
+
+        let hasActiveTrack = false;
+        let shuffleOn = false;
+        let repeatOn = false;
+        let currentTrackTitle = null;
+        let currentTrackArt = null;
+        let downloadLongPressFired = false;
+        let downloadPressTimer = null;
+
+        const PAUSE_ICON = '<rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect>';
+        const PLAY_ICON = '<polygon points="6 3 20 12 6 21 6 3"></polygon>';
+
+        const audioEl = document.getElementById('audio-player');
+
+        // Every track drawn from across the app, combined into one flat playlist for skip/prev
+        const allTracksFlat = [
+            ...favoriteSongs, ...quickPicks, ...communityItems, ...albumsForYou, ...historyTracks
+        ];
+
+        // Deterministically map any track to one of 16 free, publicly hosted royalty-free
+        // demo streams (SoundHelix) so every song/album in the app actually plays audio.
+        function getAudioUrlForTrack(item) {
+            const str = item.title || 'RadioSonic';
+            let hash = 0;
+            for (let i = 0; i < str.length; i++) {
+                hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
+            }
+            const trackNum = (hash % 16) + 1;
+            return `https://www.soundhelix.com/examples/mp3/SoundHelix-Song-${trackNum}.mp3`;
+        }
+
+        function formatTime(totalSeconds) {
+            if (!isFinite(totalSeconds) || totalSeconds < 0) totalSeconds = 0;
+            const m = Math.floor(totalSeconds / 60);
+            const s = Math.floor(totalSeconds % 60);
+            return `${m}:${s.toString().padStart(2, '0')}`;
+        }
+
+        let isSeeking = false;
+
+        function updateProgressDisplay() {
+            const slider = document.getElementById('progress-slider');
+            const duration = audioEl.duration || 0;
+            slider.max = duration || 0;
+            document.getElementById('progress-total').innerText = formatTime(duration);
+
+            // While the user is actively dragging, don't let playback's timeupdate
+            // yank the handle back — only reflect real audio position when idle.
+            if (!isSeeking) {
+                slider.value = audioEl.currentTime || 0;
+                document.getElementById('progress-current').innerText = formatTime(audioEl.currentTime);
+            }
+        }
+
+        function seekProgress(value) {
+            // Live-update the displayed time and handle position as the user drags,
+            // even before the audio itself has seeked.
+            document.getElementById('progress-current').innerText = formatTime(Number(value));
+            audioEl.currentTime = Number(value);
+        }
+
+        function beginSeek() {
+            isSeeking = true;
+        }
+
+        function endSeek(value) {
+            isSeeking = false;
+            audioEl.currentTime = Number(value);
+            updateProgressDisplay();
+        }
+
+        // Real-time progress + duration wiring
+        audioEl.addEventListener('timeupdate', updateProgressDisplay);
+        audioEl.addEventListener('loadedmetadata', updateProgressDisplay);
+        audioEl.addEventListener('ended', () => {
+            if (repeatOn) {
+                audioEl.currentTime = 0;
+                audioEl.play();
+            } else {
+                handleSkip('next');
+            }
+        });
+        audioEl.addEventListener('error', () => {
+            // If a stream fails to load, automatically retry with a different track
+            // in the rotation instead of leaving playback silently stuck.
+            if (!audioEl.dataset.retried) {
+                audioEl.dataset.retried = '1';
+                const fallbackNum = Math.floor(Math.random() * 16) + 1;
+                audioEl.src = `https://www.soundhelix.com/examples/mp3/SoundHelix-Song-${fallbackNum}.mp3`;
+                audioEl.load();
+                audioEl.play().then(() => setPlayIconState(true)).catch(() => setPlayIconState(false));
+            }
+        });
+
+        function setPlayerArt(art) {
+            const img = document.getElementById('player-art-img');
+            const placeholder = document.getElementById('player-art-placeholder');
+            if (art) {
+                img.src = art;
+                img.classList.remove('hidden');
+                placeholder.classList.add('hidden');
+            } else {
+                img.classList.add('hidden');
+                placeholder.classList.remove('hidden');
+            }
+        }
+
+        function setMiniPlayerArt(art) {
+            const img = document.getElementById('mini-player-art-img');
+            const placeholder = document.getElementById('mini-player-art-placeholder');
+            if (art) {
+                img.src = art;
+                img.classList.remove('hidden');
+                placeholder.classList.add('hidden');
+            } else {
+                img.classList.add('hidden');
+                placeholder.classList.remove('hidden');
+            }
+        }
+
+        function setPlayIconState(isPlaying) {
+            document.getElementById('main-play-icon').innerHTML = isPlaying ? PAUSE_ICON : PLAY_ICON;
+            document.getElementById('mini-play-icon').innerHTML = isPlaying ? PAUSE_ICON : PLAY_ICON;
+            musicIsActive = isPlaying;
+        }
+
+        function playSong(item) {
+            currentTrackTitle = item.title;
+            currentTrackArt = item.art || null;
+
+            document.getElementById('player-track-title').innerText = item.title;
+            document.getElementById('player-track-artist').innerText = item.artist || '';
+            document.getElementById('mini-player-title').innerText = item.title;
+            document.getElementById('mini-player-artist').innerText = item.artist || '';
+            setPlayerArt(item.art || null);
+            setMiniPlayerArt(item.art || null);
+            hasActiveTrack = true;
+
+            document.getElementById('view-home').classList.add('hidden');
+            document.getElementById('view-search').classList.add('hidden');
+            document.getElementById('view-library').classList.add('hidden');
+            document.getElementById('view-downloads').classList.add('hidden');
+            slideInPanel(document.getElementById('view-player'));
+            document.getElementById('app-header').classList.add('hidden');
+
+            audioEl.dataset.retried = '';
+            isSeeking = false;
+            audioEl.src = getAudioUrlForTrack(item);
+            audioEl.load();
+            audioEl.currentTime = 0;
+            audioEl.play().then(() => setPlayIconState(true)).catch(() => setPlayIconState(false));
+
+            refreshDownloadButtonForCurrentTrack();
+            updateMiniPlayerVisibility();
+        }
+
+        function toggleMusicPlayback() {
+            if (audioEl.paused) {
+                audioEl.play().then(() => setPlayIconState(true)).catch(() => setPlayIconState(false));
+            } else {
+                audioEl.pause();
+                setPlayIconState(false);
+            }
+        }
+
+        function handleSkip(direction) {
+            let idx = allTracksFlat.findIndex(t => t.title === currentTrackTitle);
+            if (idx === -1) idx = 0;
+
+            let nextIdx;
+            if (shuffleOn) {
+                nextIdx = Math.floor(Math.random() * allTracksFlat.length);
+            } else if (direction === 'next') {
+                nextIdx = (idx + 1) % allTracksFlat.length;
+            } else {
+                nextIdx = (idx - 1 + allTracksFlat.length) % allTracksFlat.length;
+            }
+            playSong(allTracksFlat[nextIdx]);
+        }
+
+        function toggleShuffle() {
+            shuffleOn = !shuffleOn;
+            const btn = document.getElementById('shuffle-btn');
+            if (!btn) return;
+            btn.classList.toggle('text-white', shuffleOn);
+            btn.classList.toggle('text-zinc-500', !shuffleOn);
+        }
+
+        function toggleRepeat() {
+            repeatOn = !repeatOn;
+            const btn = document.getElementById('repeat-btn');
+            if (!btn) return;
+            btn.classList.toggle('text-white', repeatOn);
+            btn.classList.toggle('text-zinc-500', !repeatOn);
+        }
+
+        function toggleLike() {
+            const icon = document.getElementById('like-icon');
+            const btn = document.getElementById('like-action-btn');
+            if (!trackIsLiked) {
+                icon.setAttribute('fill', 'currentColor');
+                btn.className = "text-rose-500 transition pt-2 scale-110";
+                trackIsLiked = true;
+            } else {
+                icon.setAttribute('fill', 'none');
+                btn.className = "text-zinc-400 hover:text-rose-500 transition pt-2";
+                trackIsLiked = false;
+            }
+        }
+
+        const DOWNLOAD_ICON = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"></path><polyline points="7 10 12 15 17 10"></polyline><path d="M5 19h14"></path></svg>';
+        const SPINNER_ICON = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="animate-spin"><circle cx="12" cy="12" r="9" stroke-opacity="0.25"></circle><path d="M21 12a9 9 0 0 0-9-9"></path></svg>';
+        const CHECK_ICON = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+
+        function isCurrentTrackDownloaded() {
+            return downloadedTracks.some(t => t.title === currentTrackTitle);
+        }
+
+        // Reflects whether the currently loaded track is already downloaded
+        function refreshDownloadButtonForCurrentTrack() {
+            const btn = document.getElementById('download-action-btn');
+            const label = document.getElementById('download-action-label');
+            if (isCurrentTrackDownloaded()) {
+                btn.querySelector('.download-icon-slot').innerHTML = CHECK_ICON;
+                btn.classList.add('text-emerald-400');
+                label.innerText = 'SAVED';
+            } else {
+                btn.querySelector('.download-icon-slot').innerHTML = DOWNLOAD_ICON;
+                btn.classList.remove('text-emerald-400');
+                label.innerText = 'FREE';
+            }
+        }
+
+        // Short press: start the download
+        function triggerDownload() {
+            if (downloadLongPressFired) {
+                downloadLongPressFired = false;
+                return;
+            }
+            if (isCurrentTrackDownloaded()) return;
+
+            const btn = document.getElementById('download-action-btn');
+            const label = document.getElementById('download-action-label');
+            btn.querySelector('.download-icon-slot').innerHTML = SPINNER_ICON;
+            label.innerText = 'Saving…';
+
+            setTimeout(() => {
+                downloadedTracks.unshift({
+                    title: currentTrackTitle,
+                    artist: document.getElementById('player-track-artist').innerText,
+                    art: currentTrackArt
+                });
+                refreshDownloadButtonForCurrentTrack();
+                if (currentDownloadFilter === 'songs') renderDownloadsList();
+            }, 1100);
+        }
+
+        // Long press / right-click: open the "Remove Download" popup
+        function startDownloadPress() {
+            downloadLongPressFired = false;
+            downloadPressTimer = setTimeout(() => {
+                if (isCurrentTrackDownloaded()) {
+                    downloadLongPressFired = true;
+                    openDownloadMenu();
+                }
+            }, 600);
+        }
+
+        function cancelDownloadPress() {
+            clearTimeout(downloadPressTimer);
+        }
+
+        function openDownloadMenu() {
+            document.getElementById('download-context-menu').classList.remove('hidden');
+        }
+
+        function closeDownloadMenu() {
+            document.getElementById('download-context-menu').classList.add('hidden');
+        }
+
+        function removeCurrentDownload() {
+            downloadedTracks = downloadedTracks.filter(t => t.title !== currentTrackTitle);
+            refreshDownloadButtonForCurrentTrack();
+            closeDownloadMenu();
+            if (currentDownloadFilter === 'songs') renderDownloadsList();
+        }
+
+        document.addEventListener('click', function (evt) {
+            const menu = document.getElementById('download-context-menu');
+            const btn = document.getElementById('download-action-btn');
+            if (menu.classList.contains('hidden')) return;
+            if (!menu.contains(evt.target) && !btn.contains(evt.target)) {
+                closeDownloadMenu();
+            }
+        });
+
+
+        function resetPlayerToHome() {
+            // Reveal Home underneath first so the slide-out uncovers it, matching native layer nav
+            const tabs = ['home', 'search', 'library', 'downloads'];
+            tabs.forEach(t => {
+                const el = document.getElementById('tab-' + t);
+                if (el) {
+                    el.classList.remove('text-white');
+                    el.classList.add('text-zinc-500');
+                }
+            });
+            const homeTab = document.getElementById('tab-home');
+            if (homeTab) {
+                homeTab.classList.remove('text-zinc-500');
+                homeTab.classList.add('text-white');
+            }
+            document.getElementById('app-header').classList.remove('hidden');
+            document.getElementById('view-search').classList.add('hidden');
+            document.getElementById('view-library').classList.add('hidden');
+            document.getElementById('view-downloads').classList.add('hidden');
+            document.getElementById('view-home').classList.remove('hidden');
+
+            slideOutPanel(document.getElementById('view-player'), () => {
+                updateMiniPlayerVisibility();
+            });
+        }
+
+        // ---------- MINI PLAYER ----------
+
+        function updateMiniPlayerVisibility() {
+            const mini = document.getElementById('mini-player');
+            const playerHidden = document.getElementById('view-player').classList.contains('hidden');
+            if (hasActiveTrack && playerHidden) {
+                mini.classList.remove('hidden');
+            } else {
+                mini.classList.add('hidden');
+            }
+
+            // Show/position the Add Music FAB (Downloads tab only)
+            updateAddMusicFab();
+        }
+
+        function openFullPlayerFromMini() {
+            const allViews = ['view-home', 'view-search', 'view-library', 'view-downloads'];
+            allViews.forEach(v => document.getElementById(v).classList.add('hidden'));
+            slideInPanel(document.getElementById('view-player'));
+            document.getElementById('app-header').classList.add('hidden');
+            updateMiniPlayerVisibility();
+        }
+
+        // ---------- NAV ----------
+
+        function switchNavTab(targetTab) {
+            const tabs = ['home', 'search', 'library', 'downloads'];
+            tabs.forEach(t => {
+                const el = document.getElementById('tab-' + t);
+                if (el) {
+                    el.classList.remove('text-white');
+                    el.classList.add('text-zinc-500');
+                }
+            });
+            const activeTab = document.getElementById('tab-' + targetTab);
+            if (activeTab) {
+                activeTab.classList.remove('text-zinc-500');
+                activeTab.classList.add('text-white');
+            }
+
+            const header = document.getElementById('app-header');
+            if (targetTab === 'home') {
+                header.classList.remove('hidden');
+            } else {
+                header.classList.add('hidden');
+            }
+
+            const allViews = ['view-home', 'view-search', 'view-library', 'view-downloads'];
+            allViews.forEach(v => document.getElementById(v).classList.add('hidden'));
+
+            if (targetTab === 'home') {
+                document.getElementById('view-home').classList.remove('hidden');
+            }
+
+            if (targetTab === 'search') {
+                document.getElementById('view-search').classList.remove('hidden');
+                renderLocalFilesList(document.getElementById('search-input').value.trim());
+            }
+
+            if (targetTab === 'library') {
+                document.getElementById('view-library').classList.remove('hidden');
+                renderHistoryList();
+            }
+
+            if (targetTab === 'downloads') {
+                document.getElementById('view-downloads').classList.remove('hidden');
+                renderDownloadsList();
+            }
+
+            updateMiniPlayerVisibility();
+        }
+
+        // ---------- SLIDE TRANSITIONS (Amazon Music style layer navigation) ----------
+
+        function slideInPanel(el) {
+            el.classList.remove('hidden');
+            el.style.transform = 'translateX(100%)';
+            void el.offsetWidth; // force reflow so the browser registers the start position
+            requestAnimationFrame(() => {
+                el.style.transform = 'translateX(0)';
+            });
+        }
+
+        function slideOutPanel(el, onDone) {
+            el.style.transform = 'translateX(100%)';
+            setTimeout(() => {
+                el.classList.add('hidden');
+                el.style.transform = '';
+                if (onDone) onDone();
+            }, 300);
+        }
+
+        // ---------- ACCOUNT MENU (full-screen: Home -> Account -> Settings/App Info) ----------
+
+        function openAccountMenu(evt) {
+            if (evt) evt.stopPropagation();
+            slideInPanel(document.getElementById('profile-modal'));
+        }
+
+        function closeAccountMenu(evt) {
+            if (evt) evt.stopPropagation();
+            slideOutPanel(document.getElementById('profile-modal'));
+        }
+
+        // ---------- GOOGLE ACCOUNT SCREEN (instant, no slide animation) ----------
+
+        function openGoogleAccount(evt) {
+            if (evt) evt.stopPropagation();
+            document.getElementById('google-account-backdrop').classList.remove('hidden');
+        }
+
+        function closeGoogleAccount(evt) {
+            if (evt) evt.stopPropagation();
+            document.getElementById('google-account-backdrop').classList.add('hidden');
+        }
+
+        function toggleSync(btn) {
+            toggleSwitch(btn);
+        }
+
+        // Generic red pill toggle switch, reused across Settings and Google Account screens
+        function toggleSwitch(btn) {
+            const isOn = btn.getAttribute('data-on') === 'true';
+            const newState = !isOn;
+            btn.setAttribute('data-on', String(newState));
+            btn.style.background = newState ? '#dc2626' : '#3f3f46';
+            const knob = btn.querySelector('span');
+            knob.style.transform = newState ? 'translateX(20px)' : 'translateX(0)';
+        }
+
+        // ---------- PROFILE CHANGE SCREEN (instant, no slide animation) ----------
+
+        function openProfileChange(evt) {
+            if (evt) evt.stopPropagation();
+            document.getElementById('profileChangeView').classList.remove('hidden');
+        }
+
+        function closeProfileChange(evt) {
+            if (evt) evt.stopPropagation();
+            document.getElementById('profileChangeView').classList.add('hidden');
+        }
+
+        function handleAvatarUpload(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const img = document.getElementById('pcAvatarImg');
+                const initial = document.getElementById('pcAvatarInitial');
+                img.src = e.target.result;
+                img.classList.remove('hidden');
+                initial.classList.add('hidden');
+
+                // Reflect the new avatar on the header/mini profile button too, if present
+                const headerBtn = document.getElementById('profile-avatar-btn');
+                if (headerBtn) {
+                    headerBtn.innerHTML = `<img src="${e.target.result}" class="w-full h-full object-cover rounded-full" />`;
+                }
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function saveProfileChanges() {
+            const name = document.getElementById('pcDisplayName').value.trim() || 'Alex Carter';
+            const initial = name.charAt(0).toUpperCase();
+            const initialEl = document.getElementById('pcAvatarInitial');
+            if (!initialEl.classList.contains('hidden')) {
+                initialEl.innerText = initial;
+            }
+            alert('Profile changes saved!');
+            closeProfileChange();
+        }
+
+        // ---------- INIT ----------
+
+        renderHomeSections();
+        renderTopTabContent('music');
+        updateMiniPlayerVisibility();
+    </script>
+
+</body>
+</html>
